@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sliding Puzzle Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="engine.js" defer></script>
+  <script src="view.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Sliding Puzzle Lab</h1>
+      <p>Follow A* through the 8-puzzle, then compare the shortest routes.</p>
+    </header>
+    <form id="setup">
+      <label for="tiles">Starting tiles <span>(0 is blank)</span></label>
+      <div class="setup-row">
+        <input id="tiles" type="text" spellcheck="false" autocomplete="off" aria-describedby="message">
+        <button type="submit">Load board</button>
+        <button id="sample" type="button">Two-route example</button>
+      </div>
+    </form>
+    <div class="stage">
+      <div id="board" class="board" role="img"></div>
+      <div class="readout">
+        <p id="message" role="status"></p>
+        <dl>
+          <div><dt>Examined</dt><dd id="total">0</dd></div>
+          <div><dt>Moves so far</dt><dd id="g">—</dd></div>
+          <div><dt>Manhattan distance</dt><dd id="h">—</dd></div>
+          <div><dt>A* priority</dt><dd id="f">—</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="controls">
+      <div id="search-controls" class="controls">
+        <button id="play" type="button" class="accent">Play</button>
+        <button id="step" type="button">Step</button>
+        <label for="speed">Speed</label>
+        <select id="speed">
+          <option value="slow">Slow</option>
+          <option value="normal" selected>Normal</option>
+          <option value="fast">Fast</option>
+        </select>
+      </div>
+      <button id="reset" type="button">Reset</button>
+    </div>
+    <section id="replay" hidden aria-labelledby="replay-title">
+      <h2 id="replay-title">Shortest routes</h2>
+      <div class="route-bar">
+        <button id="previous" type="button">Previous route</button>
+        <p id="route" aria-live="polite"></p>
+        <button id="next" type="button">Next route</button>
+      </div>
+      <label id="move-label" for="move">Move</label>
+      <input id="move" type="range" min="0" value="0">
+      <div id="sequence" class="controls" aria-label="Jump to a move"></div>
+    </section>
+    <details>
+      <summary>Recent search steps</summary>
+      <ol id="trace"></ol>
+    </details>
+  </main>
+</body>
+</html>
