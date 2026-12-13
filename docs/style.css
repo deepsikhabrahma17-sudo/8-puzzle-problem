@@ -28,7 +28,7 @@ input[type="text"] { min-width: 0; flex: 1 1 11rem; font-variant-numeric: tabula
 .board { aspect-ratio: 1; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 0.45rem; padding: 0.45rem; background: #672742; border-radius: 0.6rem; }
 .tile { display: grid; place-items: center; min-width: 0; min-height: 0; border-radius: 0.35rem; background: var(--peach); font-weight: 800; font-variant-numeric: tabular-nums; font-size: clamp(1.4rem, 7vw, 3.2rem); }
 .tile.blank { background: #411a31; }
-.tile.moved { background: #fff0ac; }
+.tile.moved { background: #fff0ac; position: relative; z-index: 1; }
 .board.solved .tile:not(.blank) { background: #d8eeb1; }
 .readout p { margin: 0 0 0.75rem; font-weight: 650; }
 dl { margin: 0; }

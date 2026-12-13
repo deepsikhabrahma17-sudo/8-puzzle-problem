@@ -1,6 +1,6 @@
 # 8-Puzzle: Sliding Puzzle Lab
 
-**[Open the live 8-puzzle visualizer](https://deepsikhabrahma17-sudo.github.io/sliding-puzzle-lab/)**
+**[Open the live 8-puzzle visualizer](https://deepsikhabrahma17-sudo.github.io/8-puzzle-problem/)**
 
 Solve a 3 × 3 sliding puzzle using A* search, then compare every shortest route
 to the goal.
@@ -8,7 +8,7 @@ to the goal.
 | Version | Entry point | What it does |
 |---|---|---|
 | Terminal | [`solve.py`](solve.py) | Enter a board, inspect the search, and print a selected optimal route |
-| Web visualizer | [`docs/index.html`](docs/index.html) | Play or step through the search and replay any optimal route |
+| Web visualizer | [`docs/index.html`](docs/index.html) | Play or step through any optimal route and inspect the A* search log |
 
 ## Problem Statement
 
@@ -76,12 +76,15 @@ Open the live link at the top of this README, or open `docs/index.html`
 locally in a modern browser.
 
 - Load your own board or choose **Two-route example**.
-- Use **Play**, **Pause**, or **Step**. At **Fast** speed, the visualizer works
-  in batches and logs the last board examined in each batch.
-- The goal board stays visible when the search finishes. Use the slider or
-  move buttons to replay a route.
-- **Previous route** and **Next route** keep the same move number when you
-  switch routes, so you can compare the boards at that step.
+- **Play** computes the shortest routes, then animates one legal tile slide
+  at a time. **Pause** stops playback and **Step** advances one move.
+- The playback order and blank directions match the terminal output for the
+  same board and route number. The goal stays on screen at the end.
+- Use the slider to scrub through a route. **Previous route** and **Next route**
+  keep the same move number so you can compare boards at that step.
+- **Recent search steps** shows the last 60 boards examined by A*. They are
+  search candidates from different branches, so successive log entries can
+  differ by more than one move.
 
 ## Results
 
@@ -96,7 +99,7 @@ locally in a modern browser.
 ## Project Structure
 
 ```text
-sliding-puzzle-lab/
+8-puzzle-problem/
 ├── solve.py
 ├── puzzle.py
 ├── docs/

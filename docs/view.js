@@ -1,9 +1,5 @@
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(el => [el.id, el]));
-const speed = {
-  slow: { count: 1, delay: 550 },
-  normal: { count: 1, delay: 170 },
-  fast: { count: 500, delay: 16 },
-};
+const delays = { slow: 850, normal: 450, fast: 220 };
 
 class Viewer {
   constructor() {
@@ -20,28 +16,30 @@ class Viewer {
   pause() {
     clearTimeout(this.timer);
     this.running = false;
-    ui.play.textContent = "Play";
+    ui.play.textContent = this.solution && this.moveIndex === this.solution.length ? "Replay" : "Play";
   }
 
   reset() {
+    this.solution = null;
     this.pause();
     this.search = new Search(this.start);
-    this.solution = null;
+    this.moveIndex = 0;
     ui.tiles.value = [...this.start].join(" ");
     ui.tiles.removeAttribute("aria-invalid");
     ui.replay.hidden = true;
-    ui["search-controls"].hidden = false;
     ui.play.disabled = ui.step.disabled = this.search.done;
     ui.trace.replaceChildren();
     this.draw(this.start, 0);
-    ui.message.textContent = this.search.done ? "This board is unsolvable because it has an odd inversion count." : "Play or step through the search.";
+    ui.message.textContent = this.search.done ? "This board is unsolvable because it has an odd inversion count." :
+      "Play or step through the shortest solution.";
   }
 
-  draw(board, g, moved = -1) {
+  draw(board, g, slide = null) {
+    this.animation?.cancel();
     this.cells.forEach((tile, index) => {
       tile.textContent = board[index] === "0" ? "" : board[index];
       tile.classList.toggle("blank", board[index] === "0");
-      tile.classList.toggle("moved", index === moved);
+      tile.classList.toggle("moved", index === slide?.to);
     });
     ui.board.classList.toggle("solved", Boolean(this.solution) && board === GOAL);
     ui.board.setAttribute("aria-label", board.match(/.{3}/g).map(row =>
@@ -52,48 +50,42 @@ class Viewer {
     ui.g.textContent = g;
     ui.h.textContent = h;
     ui.f.textContent = g + h;
-  }
 
-  advance(count) {
-    let latest;
-    for (let i = 0; i < count; i++) {
-      const step = this.search.step();
-      if (!step) {
-        if (latest) this.log(latest);
-        this.finish();
-        return;
-      }
-      latest = step;
+    if (slide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const tile = this.cells[slide.to];
+      const source = this.cells[slide.from].getBoundingClientRect();
+      const target = tile.getBoundingClientRect();
+      this.animation = tile.animate([
+        { transform: `translate(${source.x - target.x}px, ${source.y - target.y}px)` },
+        { transform: "translate(0, 0)" },
+      ], { duration: Math.min(180, delays[ui.speed.value] - 30), easing: "ease-out" });
     }
-    this.log(latest);
-    if (latest.board !== GOAL) this.draw(latest.board, latest.g);
-    ui.total.textContent = this.search.expanded.toLocaleString();
-    ui.message.textContent = this.search.length === null ?
-      "Examining the next board." : "Goal found. Checking for equally short routes.";
   }
 
-  log({ board, g, h }) {
-    const item = document.createElement("li");
-    item.value = this.search.expanded;
-    item.textContent = `${board.match(/.{3}/g).join(" / ")} · g=${g}, h=${h}, f=${g + h}`;
-    ui.trace.append(item);
-    if (ui.trace.children.length > 60) ui.trace.firstElementChild.remove();
-    ui.trace.scrollTop = ui.trace.scrollHeight;
-  }
+  solve() {
+    if (this.solution) return;
+    const recent = [];
+    for (let step = this.search.step(); step; step = this.search.step()) {
+      recent.push({ ...step, number: this.search.expanded });
+      if (recent.length > 60) recent.shift();
+    }
+    ui.trace.replaceChildren(...recent.map(({ board, g, h, number }) => {
+      const item = document.createElement("li");
+      item.value = number;
+      item.textContent = `${board.match(/.{3}/g).join(" / ")} · g=${g}, h=${h}, f=${g + h}`;
+      return item;
+    }));
 
-  finish() {
-    this.pause();
     this.solution = this.search.routes();
-    ui["search-controls"].hidden = true;
     ui.replay.hidden = false;
     ui.move.max = this.solution.length;
     ui.move.disabled = this.solution.length === 0;
-    ui.message.textContent = this.solution.length === 0 ? "This board is already solved." :
-      `Solved in ${this.solution.length} ${this.solution.length === 1 ? "move" : "moves"}.`;
-    this.selectRoute(0n, this.solution.length);
+    ui.play.disabled = this.solution.length === 0;
+    this.selectRoute(0n, 0);
   }
 
   selectRoute(index, move) {
+    this.pause();
     this.routeIndex = index;
     this.path = this.solution.route(index);
     ui.route.textContent = `Route ${index + 1n} of ${this.solution.total}`;
@@ -103,26 +95,56 @@ class Viewer {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = number ? `${number}. ${name}` : "Start";
-      button.addEventListener("click", () => this.showMove(number));
+      button.addEventListener("click", () => {
+        this.pause();
+        this.showMove(number);
+      });
       return button;
     });
     ui.sequence.replaceChildren(...steps);
     this.showMove(move);
   }
 
-  showMove(number) {
-    ui.move.value = number;
+  showMove(number, animate = false) {
     const { board, move } = this.path[number];
-    const moved = number ? this.path[number - 1].board.indexOf("0") : -1;
-    this.draw(board, number, moved);
+    const slide = animate ? { from: board.indexOf("0"), to: this.path[number - 1].board.indexOf("0") } : null;
+    this.moveIndex = number;
+    ui.move.value = number;
+    this.draw(board, number, slide);
+    const atGoal = number === this.solution.length;
+    ui.step.disabled = atGoal;
+    if (!this.running) ui.play.textContent = atGoal && number ? "Replay" : "Play";
+    ui.message.textContent = atGoal ? (number ? `Solved in ${number} ${number === 1 ? "move" : "moves"}.` :
+      "This board is already solved.") : `Shortest route: ${this.solution.length} ${this.solution.length === 1 ? "move" : "moves"}.`;
     ui["move-label"].textContent = number ? `Move ${number} of ${this.solution.length} · Blank moves ${move.toLowerCase()}` : "Starting board";
     [...ui.sequence.children].forEach((button, i) => button.setAttribute("aria-current", String(i === number)));
   }
 
-  tick() {
-    const { count, delay } = speed[ui.speed.value];
-    this.advance(count);
-    if (this.running) this.timer = setTimeout(() => this.tick(), delay);
+  step() {
+    this.pause();
+    this.solve();
+    if (this.moveIndex < this.solution.length) this.showMove(this.moveIndex + 1, true);
+  }
+
+  togglePlay() {
+    if (this.running) {
+      this.pause();
+      return;
+    }
+    this.solve();
+    if (!this.solution.length) return;
+    if (this.moveIndex === this.solution.length) this.showMove(0);
+    this.running = true;
+    ui.play.textContent = "Pause";
+    this.scheduleMove();
+  }
+
+  scheduleMove() {
+    this.timer = setTimeout(() => {
+      this.showMove(this.moveIndex + 1, true);
+      if (this.moveIndex === this.solution.length) this.pause();
+      else this.scheduleMove();
+    }, delays[ui.speed.value]);
   }
 }
 
@@ -145,19 +167,11 @@ ui.sample.addEventListener("click", () => {
   viewer.reset();
 });
 ui.reset.addEventListener("click", () => viewer.reset());
-ui.play.addEventListener("click", () => {
-  if (viewer.running) {
-    viewer.pause();
-  } else {
-    viewer.running = true;
-    ui.play.textContent = "Pause";
-    viewer.tick();
-  }
-});
-ui.step.addEventListener("click", () => {
+ui.play.addEventListener("click", () => viewer.togglePlay());
+ui.step.addEventListener("click", () => viewer.step());
+ui.move.addEventListener("input", () => {
   viewer.pause();
-  viewer.advance(1);
+  viewer.showMove(Number(ui.move.value));
 });
-ui.move.addEventListener("input", () => viewer.showMove(Number(ui.move.value)));
-ui.previous.addEventListener("click", () => viewer.selectRoute(viewer.routeIndex - 1n, Number(ui.move.value)));
-ui.next.addEventListener("click", () => viewer.selectRoute(viewer.routeIndex + 1n, Number(ui.move.value)));
+ui.previous.addEventListener("click", () => viewer.selectRoute(viewer.routeIndex - 1n, viewer.moveIndex));
+ui.next.addEventListener("click", () => viewer.selectRoute(viewer.routeIndex + 1n, viewer.moveIndex));
